@@ -262,11 +262,11 @@ class Link:
 
         ###Workspace Start###
         # difference angular velocity this link minus predecessor
-        # self.omega_pi__i = ...
+        self.omega_pi__i = self.A_ip.T @ np.array([0, 0, dot_q])
         # angular velocity
-        # self.omega_i__i = ...
+        self.omega_i__i = self.A_ip @ (prev.omega_i__i + self.omega_i__i)
         # translational velocity
-        # self.v_i__i = ...
+        self.v_i__i = self.A_ip @ (prev.v_i__i + np.cross(prev.omega_i__i, self.r_pi__p))
         ###Workspace End###
 
     def calculate_accelerations(self, prev: Link, ddot_q: float) -> None:
@@ -522,9 +522,13 @@ class Robot:
 
         ###Workspace Start###
         # calculation of the velocity of all links
-        # ...
+        for link in self.links:
+            if link.dof == 1:
+                link.calculate_velocities(self.base, self.dot_q[link.dof - 1])
+            else:
+                link.calculate_velocities(self.links[link.dof - 2], self.dot_q[link.dof - 1])
         # calculation of the velocity of the TCP
-        # self.v_TCP__0 = ...
+        self.v_TCP__0 = self.J_TTCP__0 @ self.dot_q
         ###Workspace End###
 
         self.dot_q = np.copy(dot_q)
