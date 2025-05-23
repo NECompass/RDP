@@ -11,7 +11,7 @@ assert sys.version_info >= (3, 10)
 
 
 ## create robot
-robot = rb.robot_factory(os.path.join('robot_config_files','ABB_GoFa.yaml'))
+robot = rb.robot_factory(os.path.join('src/robot_config_files','ABB_GoFa.yaml'))
 
 ## calculate trajectory
 q_start = np.copy(robot.q_home) # start: home-position of the robot
