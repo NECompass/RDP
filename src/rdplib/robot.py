@@ -262,9 +262,9 @@ class Link:
 
         ###Workspace Start###
         # difference angular velocity this link minus predecessor
-        self.omega_pi__i = self.A_ip.T @ np.array([0, 0, dot_q])
+        self.omega_pi__i = np.array([0, 0, dot_q])
         # angular velocity
-        self.omega_i__i = self.A_ip @ (prev.omega_i__i + self.omega_i__i)
+        self.omega_i__i = self.A_ip @ prev.omega_i__i + self.omega_pi__i
         # translational velocity
         self.v_i__i = self.A_ip @ (prev.v_i__i + np.cross(prev.omega_i__i, self.r_pi__p))
         ###Workspace End###
