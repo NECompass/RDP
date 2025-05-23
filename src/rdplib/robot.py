@@ -326,9 +326,13 @@ class Link:
 
         ###Workspace Start###
         # rotational
-        # self.J_R__i = ...
+        J_R__i_rel = np.zeros_like(self.J_R__i)
+        J_R__i_rel[:, self.dof-1] = np.array([0, 0, 1])
+        self.J_R__i = np.dot(self.A_ip, prev.J_R__i) + J_R__i_rel
         # translational
-        # self.J_Ti__i = ...
+        r_pi__p_tilde = mh.tilde(self.r_pi__p)
+        J_Ti__i_rel = self.A_ip @ r_pi__p_tilde.T @ prev.J_R__i
+        self.J_Ti__i = np.dot(self.A_ip, prev.J_Ti__i) + J_Ti__i_rel
         ###Workspace End###
 
     def calculate_mass_matrix(self)->None:
@@ -586,11 +590,21 @@ class Robot:
 
         ###Workspace Start###
         # calculation of the jacobians of all links
-        # ...
+        for link in self.links:
+            if link.dof == 1:
+                link.calculate_jacobis(self.base)
+            else:
+                link.calculate_jacobis(self.links[link.dof-2])
+        
         # calculation of the jacobians of the TCP
-        # self.J_RTCP__0 = ...
-        # self.J_TTCP__0 = ...
-        ###Workspace End###
+        for i, link in enumerate(self.links):
+            A_i0 = link.A_i0 
+            self.J_RTCP__0[:, i] = A_i0.T @ link.J_R__i[:, i]
+
+            r_NTCP__0 = A_i0.T @ self.r_NTCP__N
+            J_Ti__0 = link.A_i0.T @ link.J_Ti__i[:, i]
+            J_Ri__0 = link.A_i0.T @ link.J_R__i[:, i]
+            self.J_TTCP__0[:, i] = J_Ti__0 + np.cross(J_Ri__0, r_NTCP__0)
 
     def calculate_mass_matrix(self) -> None:
         """calculation of the mass matrix
