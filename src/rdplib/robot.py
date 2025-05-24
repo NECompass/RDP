@@ -274,7 +274,7 @@ class Link:
         self.v_i__i = self.A_ip @ (prev.v_i__i + np.cross(prev.omega_i__i, self.r_pi__p))
         ###Workspace End###
 
-    def calculate_accelerations(self, prev: Link, ddot_q: float) -> None:
+    def calculate_accelerations(self, prev: Link, ddot_q: float, dot_q: float) -> None:
         """calculation of the acceleration of this link based on the acceleration of the predecessor
 
         Prerequisites
@@ -296,13 +296,40 @@ class Link:
 
         """
 
-
         ###Workspace Start
-        # self.alpha_i__i = ...
-        # translational acceleration
-        # self.a_i__i = ...
-        # translation acceleration of CoM
-        # self.a_CoM__i = ...
+        
+        # Angular acceleration : self.alpha_i__i
+        Z_axis = np.array([0, 0, 1])
+        # Term1 : i_A_p @ alpha_p
+        term1 = self.A_ip @ prev.alpha_i__i
+        # Term2 : i_A_p @ (p_omega_p × (dot_q_p * Z_axis))
+        term2 = self.A_ip @ np.cross(prev.omega_i__i, dot_q * Z_axis)  
+        # Term3 : i_ddot * Z_axis
+        term3 = ddot_q * Z_axis
+
+        self.alpha_i__i = term1 + term2 + term3
+
+        # translational acceleration ： self.a_i__i
+        # Term1: p_ω_p × p_r_i
+        term1 = np.cross(prev.omega_i__i, self.r_pi__p)
+        # Term2: p_ω_p × (p_ω_p × p_r_i)
+        term2 = np.cross(prev.omega_i__i, np.cross(prev.omega_i__i, self.r_pi__p))
+        # Term3 : p_a_i
+        term3 = prev.a_i__i
+        
+        self.a_i__i = self.A_ip @ (term1 + term2 + term3)
+
+
+        # translation acceleration of CoM : self.a_CoM__i
+        # Term1 : i_omega_dot_i × i_r_iCoM
+        term1 = np.cross(self.alpha_i__i, self.r_iCoM__i)  
+        # Term2 : i_omega_i × (i_omega_i × i_r_iCoM)
+        term2 = np.cross(self.omega_i__i, np.cross(self.omega_i__i, self.r_iCoM__i))
+        # Term3 : i_v_dot_i
+        term3 = self.a_i__i
+
+        self.a_CoM__i = term1 + term2 + term3
+
         ###Workspace End###
 
     def calculate_jacobis(self, prev: Link) -> None:
@@ -545,7 +572,7 @@ class Robot:
 
         self.dot_q = np.copy(dot_q)
 
-    def calculate_accelerations(self, ddot_q: np.array) -> None:
+    def calculate_accelerations(self, ddot_q: np.array, dot_q: np.array) -> None:
         """direct kinematics (acceleration)
         calculation of the accelerations of all links and the TCP
 
@@ -567,9 +594,24 @@ class Robot:
 
         ###Workspace Start###
         # calculation of the acceleration of all links
-        # ...
-        # calculation of the acceleration of the TCP
-        # self.a_TCP__0 = ...
+        for link in self.links:
+            if link.dof == 1:
+                link.calculate_accelerations(self.base, ddot_q[link.dof-1], dot_q[link.dof-1])
+            else:
+                link.calculate_accelerations(self.links[link.dof-2], ddot_q[link.dof-1], dot_q[link.dof-1])
+
+        # calculation of the acceleration of the TCP : self.a_TCP__0 = ...
+        last_link = self.links[-1]
+
+        # N_alpha_N x N_r_NTCP
+        tangential = np.cross(last_link.alpha_i__i, self.r_NTCP__N) 
+        # N_omega_N x (N_omega_N x N_r_NTCP)
+        centrifugal = np.cross(last_link.omega_i__i, np.cross(last_link.omega_i__i, self.r_NTCP__N))  
+        # N_a_NTCP
+        a_NTCP_N = last_link.a_i__i + tangential + centrifugal         
+
+        # 0_a_NTCP = (N_A_0).T @ N_a_NTCP
+        self.a_TCP__0 = last_link.A_i0.T @ a_NTCP_N
         ###Workspace End###
 
         self.ddot_q = np.copy(ddot_q)
