@@ -600,11 +600,11 @@ class Robot:
         for i, link in enumerate(self.links):
             A_i0 = link.A_i0 
             self.J_RTCP__0[:, i] = A_i0.T @ link.J_R__i[:, i]
+            r_iTCP__0 = self.r_TCP__0 - link.r_i__0
 
-            r_NTCP__0 = A_i0.T @ self.r_NTCP__N
             J_Ti__0 = link.A_i0.T @ link.J_Ti__i[:, i]
             J_Ri__0 = link.A_i0.T @ link.J_R__i[:, i]
-            self.J_TTCP__0[:, i] = J_Ti__0 + np.cross(J_Ri__0, r_NTCP__0)
+            self.J_TTCP__0[:, i] = J_Ti__0 + np.cross(J_Ri__0, r_iTCP__0)
 
     def calculate_mass_matrix(self) -> None:
         """calculation of the mass matrix
