@@ -59,7 +59,7 @@ for i in range(0,robot.size):
         robot.calculate_positions(q)
         # Exercise 1
         robot.calculate_velocities(dot_q)
-        robot.calculate_accelerations(ddot_q, dot_q)
+        robot.calculate_accelerations(ddot_q)
         robot.calculate_jacobis()
 
         # add data to trajectory variables
