@@ -301,9 +301,10 @@ class Link:
         # Angular acceleration : self.alpha_i__i = i_A_p @ alpha_p + i_A_p @ (p_omega_p × (dot_q_p * Z_axis)) + i_ddot * Z_axis
         Z_axis = np.array([0, 0, 1])
         term1 = self.A_ip @ prev.alpha_i__i
-        term2 = self.A_ip @ np.cross(prev.omega_i__i, self.omega_pi__i)  
+        term2 = np.cross((self.A_ip @ prev.omega_i__i), self.omega_pi__i)  
         term3 = ddot_q * Z_axis
         self.alpha_i__i = term1 + term2 + term3
+
 
         # translational acceleration ： self.a_i__i = self.A_ip @ （p_alpha_p × p_r_i + p_ω_p × (p_ω_p × p_r_i) + p_a_i）
         term1 = np.cross(prev.alpha_i__i, self.r_pi__p)
@@ -312,11 +313,14 @@ class Link:
         self.a_i__i = self.A_ip @ (term1 + term2 + term3)
 
 
+
         # translation acceleration of CoM : self.a_CoM__i = i_omega_dot_i × i_r_iCoM + i_omega_i × (i_omega_i × i_r_iCoM) + i_v_dot_i
         term1 = np.cross(self.alpha_i__i, self.r_iCoM__i)  
         term2 = np.cross(self.omega_i__i, np.cross(self.omega_i__i, self.r_iCoM__i))
         term3 = self.a_i__i
         self.a_CoM__i = term1 + term2 + term3
+
+        
 
         ###Workspace End###
 
