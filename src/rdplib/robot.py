@@ -296,13 +296,32 @@ class Link:
 
         """
 
-
         ###Workspace Start
-        # self.alpha_i__i = ...
-        # translational acceleration
-        # self.a_i__i = ...
-        # translation acceleration of CoM
-        # self.a_CoM__i = ...
+        
+        # Angular acceleration : self.alpha_i__i = i_A_p @ alpha_p + i_A_p @ (p_omega_p × (dot_q_p * Z_axis)) + i_ddot * Z_axis
+        Z_axis = np.array([0, 0, 1])
+        term1 = self.A_ip @ prev.alpha_i__i
+        term2 = np.cross((self.A_ip @ prev.omega_i__i), self.omega_pi__i)  
+        term3 = ddot_q * Z_axis
+        self.alpha_i__i = term1 + term2 + term3
+
+
+        # translational acceleration ： self.a_i__i = self.A_ip @ （p_alpha_p × p_r_i + p_ω_p × (p_ω_p × p_r_i) + p_a_i）
+        term1 = np.cross(prev.alpha_i__i, self.r_pi__p)
+        term2 = np.cross(prev.omega_i__i, np.cross(prev.omega_i__i, self.r_pi__p))
+        term3 = prev.a_i__i
+        self.a_i__i = self.A_ip @ (term1 + term2 + term3)
+
+
+
+        # translation acceleration of CoM : self.a_CoM__i = i_omega_dot_i × i_r_iCoM + i_omega_i × (i_omega_i × i_r_iCoM) + i_v_dot_i
+        term1 = np.cross(self.alpha_i__i, self.r_iCoM__i)  
+        term2 = np.cross(self.omega_i__i, np.cross(self.omega_i__i, self.r_iCoM__i))
+        term3 = self.a_i__i
+        self.a_CoM__i = term1 + term2 + term3
+
+        
+
         ###Workspace End###
 
     def calculate_jacobis(self, prev: Link) -> None:
@@ -567,9 +586,20 @@ class Robot:
 
         ###Workspace Start###
         # calculation of the acceleration of all links
-        # ...
-        # calculation of the acceleration of the TCP
-        # self.a_TCP__0 = ...
+        for link in self.links:
+            if link.dof == 1:
+                link.calculate_accelerations(self.base, ddot_q[link.dof-1])
+            else:
+                link.calculate_accelerations(self.links[link.dof-2], ddot_q[link.dof-1])
+
+        # calculation of the acceleration of the TCP : self.a_TCP__0 = ...
+        last_link = self.links[-1]
+
+        # 0_a_TCP = (N_A_0).T @ N_a_TCP = (N_A_0).T @ (last_link.a_i__i + tangential + centrifugal)
+        tangential = np.cross(last_link.alpha_i__i, self.r_NTCP__N) 
+        centrifugal = np.cross(last_link.omega_i__i, np.cross(last_link.omega_i__i, self.r_NTCP__N))  
+        a_TCP__N = last_link.a_i__i + tangential + centrifugal         
+        self.a_TCP__0 = last_link.A_i0.T @ a_TCP__N
         ###Workspace End###
 
         self.ddot_q = np.copy(ddot_q)
