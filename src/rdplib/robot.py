@@ -310,8 +310,8 @@ class Link:
         self.alpha_i__i = term1 + term2 + term3
 
         # translational acceleration ： self.a_i__i
-        # Term1: p_ω_p × p_r_i
-        term1 = np.cross(prev.omega_i__i, self.r_pi__p)
+        # Term1: p_alpha_p × p_r_i
+        term1 = np.cross(prev.alpha_i__i, self.r_pi__p)
         # Term2: p_ω_p × (p_ω_p × p_r_i)
         term2 = np.cross(prev.omega_i__i, np.cross(prev.omega_i__i, self.r_pi__p))
         # Term3 : p_a_i
