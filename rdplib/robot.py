@@ -228,14 +228,19 @@ class Link:
 
         ###Workspace Start###
         # vector from predessor to this link
-        # self.r_pi__p = ...
+        self.r_pi__p = np.array([self.a_p, self.d_i * -np.sin(self.alpha_p), self.d_i * np.cos(self.alpha_p)])
         # base transformation from predecessor to this link
-        # self.A_ip = ...
+        self.A_ip = np.array([
+            [np.cos(q), -np.sin(q), 0],
+            [np.sin(q) * np.cos(self.alpha_p), np.cos(q) * np.cos(self.alpha_p), -np.sin(self.alpha_p)],
+            [np.sin(q) * np.sin(self.alpha_p), np.cos(q) * np.sin(self.alpha_p), np.cos(self.alpha_p)]
+        ])
+        self.A_ip = self.A_ip.T
         ## absolute position and orientation
         # base transformation from cosy 0 to this link
-        # self.A_i0 = ...
+        self.A_i0 = np.dot(self.A_ip, prev.A_i0)
         # position of this link
-        # self.r_i__0 = ...
+        self.r_i__0 = np.dot(prev.A_i0.T, self.r_pi__p) + prev.r_i__0
         ###Workspace End###
 
     def calculate_velocities(self, prev: Link, dot_q: float)-> None:
@@ -262,11 +267,11 @@ class Link:
 
         ###Workspace Start###
         # difference angular velocity this link minus predecessor
-        # self.omega_pi__i = ...
+        self.omega_pi__i = np.array([0, 0, dot_q])
         # angular velocity
-        # self.omega_i__i = ...
+        self.omega_i__i = self.A_ip @ prev.omega_i__i + self.omega_pi__i
         # translational velocity
-        # self.v_i__i = ...
+        self.v_i__i = self.A_ip @ (prev.v_i__i + np.cross(prev.omega_i__i, self.r_pi__p))
         ###Workspace End###
 
     def calculate_accelerations(self, prev: Link, ddot_q: float) -> None:
@@ -291,13 +296,32 @@ class Link:
 
         """
 
-
         ###Workspace Start
-        # self.alpha_i__i = ...
-        # translational acceleration
-        # self.a_i__i = ...
-        # translation acceleration of CoM
-        # self.a_CoM__i = ...
+        
+        # Angular acceleration : self.alpha_i__i = i_A_p @ alpha_p + i_A_p @ (p_omega_p × (dot_q_p * Z_axis)) + i_ddot * Z_axis
+        Z_axis = np.array([0, 0, 1])
+        term1 = self.A_ip @ prev.alpha_i__i
+        term2 = np.cross((self.A_ip @ prev.omega_i__i), self.omega_pi__i)  
+        term3 = ddot_q * Z_axis
+        self.alpha_i__i = term1 + term2 + term3
+
+
+        # translational acceleration ： self.a_i__i = self.A_ip @ （p_alpha_p × p_r_i + p_ω_p × (p_ω_p × p_r_i) + p_a_i）
+        term1 = np.cross(prev.alpha_i__i, self.r_pi__p)
+        term2 = np.cross(prev.omega_i__i, np.cross(prev.omega_i__i, self.r_pi__p))
+        term3 = prev.a_i__i
+        self.a_i__i = self.A_ip @ (term1 + term2 + term3)
+
+
+
+        # translation acceleration of CoM : self.a_CoM__i = i_omega_dot_i × i_r_iCoM + i_omega_i × (i_omega_i × i_r_iCoM) + i_v_dot_i
+        term1 = np.cross(self.alpha_i__i, self.r_iCoM__i)  
+        term2 = np.cross(self.omega_i__i, np.cross(self.omega_i__i, self.r_iCoM__i))
+        term3 = self.a_i__i
+        self.a_CoM__i = term1 + term2 + term3
+
+        
+
         ###Workspace End###
 
     def calculate_jacobis(self, prev: Link) -> None:
@@ -321,9 +345,13 @@ class Link:
 
         ###Workspace Start###
         # rotational
-        # self.J_R__i = ...
+        J_R__i_rel = np.zeros_like(self.J_R__i)
+        J_R__i_rel[:, self.dof-1] = np.array([0, 0, 1])
+        self.J_R__i = np.dot(self.A_ip, prev.J_R__i) + J_R__i_rel
         # translational
-        # self.J_Ti__i = ...
+        r_pi__p_tilde = mh.tilde(self.r_pi__p)
+        J_Ti__i_rel = self.A_ip @ r_pi__p_tilde.T @ prev.J_R__i
+        self.J_Ti__i = np.dot(self.A_ip, prev.J_Ti__i) + J_Ti__i_rel
         ###Workspace End###
 
     def calculate_mass_matrix(self)->None:
@@ -496,7 +524,10 @@ class Robot:
 
 
         ###Workspace Start###
-        #self.r_TCP__0 = ...
+        A_N0 = self.links[-1].A_i0   
+        r_N__0 = self.links[-1].r_i__0 
+
+        self.r_TCP__0 = r_N__0 + A_N0.T @ self.r_NTCP__N
         ###Workspace End###
 
         self.q = np.copy(q)
@@ -522,9 +553,13 @@ class Robot:
 
         ###Workspace Start###
         # calculation of the velocity of all links
-        # ...
+        for link in self.links:
+            if link.dof == 1:
+                link.calculate_velocities(self.base, self.dot_q[link.dof - 1])
+            else:
+                link.calculate_velocities(self.links[link.dof - 2], self.dot_q[link.dof - 1])
         # calculation of the velocity of the TCP
-        # self.v_TCP__0 = ...
+        self.v_TCP__0 = self.J_TTCP__0 @ self.dot_q
         ###Workspace End###
 
         self.dot_q = np.copy(dot_q)
@@ -551,9 +586,20 @@ class Robot:
 
         ###Workspace Start###
         # calculation of the acceleration of all links
-        # ...
-        # calculation of the acceleration of the TCP
-        # self.a_TCP__0 = ...
+        for link in self.links:
+            if link.dof == 1:
+                link.calculate_accelerations(self.base, ddot_q[link.dof-1])
+            else:
+                link.calculate_accelerations(self.links[link.dof-2], ddot_q[link.dof-1])
+
+        # calculation of the acceleration of the TCP : self.a_TCP__0 = ...
+        last_link = self.links[-1]
+
+        # 0_a_TCP = (N_A_0).T @ N_a_TCP = (N_A_0).T @ (last_link.a_i__i + tangential + centrifugal)
+        tangential = np.cross(last_link.alpha_i__i, self.r_NTCP__N) 
+        centrifugal = np.cross(last_link.omega_i__i, np.cross(last_link.omega_i__i, self.r_NTCP__N))  
+        a_TCP__N = last_link.a_i__i + tangential + centrifugal         
+        self.a_TCP__0 = last_link.A_i0.T @ a_TCP__N
         ###Workspace End###
 
         self.ddot_q = np.copy(ddot_q)
@@ -574,11 +620,21 @@ class Robot:
 
         ###Workspace Start###
         # calculation of the jacobians of all links
-        # ...
+        for link in self.links:
+            if link.dof == 1:
+                link.calculate_jacobis(self.base)
+            else:
+                link.calculate_jacobis(self.links[link.dof-2])
+        
         # calculation of the jacobians of the TCP
-        # self.J_RTCP__0 = ...
-        # self.J_TTCP__0 = ...
-        ###Workspace End###
+        for i, link in enumerate(self.links):
+            A_i0 = link.A_i0 
+            self.J_RTCP__0[:, i] = A_i0.T @ link.J_R__i[:, i]
+            r_iTCP__0 = self.r_TCP__0 - link.r_i__0
+
+            J_Ti__0 = link.A_i0.T @ link.J_Ti__i[:, i]
+            J_Ri__0 = link.A_i0.T @ link.J_R__i[:, i]
+            self.J_TTCP__0[:, i] = J_Ti__0 + np.cross(J_Ri__0, r_iTCP__0)
 
     def calculate_mass_matrix(self) -> None:
         """calculation of the mass matrix
