@@ -1,13 +1,13 @@
-# rdp_group_2
+# rdp_group_2 🤖
 Praxisseminar Roboterdynamik -- Group 2
 
-## Description
+## Project  Overview
 This project is developed for the Praxisseminar Roboterdynamik (Practical Seminar on Robot Dynamics) by Group 2. The goal is to implement and analyze algorithms related to robot dynamics. 
 
-## Features
-- Robot dynamics modeling
-- 
-- 
+## Completed Tasks
+- ABB GoFa robot configuration
+- Direct kinematics computation (position, velocity, acceleration, and Jacobian)
+- Unit testing for direct kinematics
 
 ## Installation
 
@@ -17,7 +17,7 @@ This project is developed for the Praxisseminar Roboterdynamik (Practical Semina
    cd rdp_group_2
    ```
 
-2. Create and activate a Python virtual environment (Python 3.8+ recommended):
+2. Create and activate a Python virtual environment (Python 3.10+ recommended):
    ```sh
    python3 -m venv venv
    source venv/bin/activate
@@ -35,18 +35,45 @@ This project is developed for the Praxisseminar Roboterdynamik (Practical Semina
    source venv/bin/activate
    ```
 
-2. Run the main program :
+2. Run unittest :
    ```sh
-   cd src
-   python direct_kinematics.py
+   python3 -m unittest
    ```
 
+3. Run the main program :
+   ```sh
+   python3 scripts/direct_kinematics.py
+   ```
+
+
 ## Requirements
-- Python 3.8 or higher
+- Python 3.10 or higher
 - See `requirements.txt` for Python dependencies
 
+## Project Structure
+
+```
+rdp_group_2/
+├── rdplib/                  # robot dynamics library
+├── scripts/                 # Main logic scripts
+│   └── direct_kinematics.py
+├── testing/                 # Unit tests
+├── .gitignore               # Git ignore rules
+├── requirements.txt
+└── README.md
+```
+
+## Development Roadmap
+
+- [x] ✅ Direct kinematics: position, velocity, acceleration, Jacobian
+- [x] ✅ Unit testing for direct kinematics
+- [ ] ⭕ Inverse kinematics
+- [ ] ⭕ Dynamic
+- [ ] ⭕ Plannung
+- [ ] ⭕ Regelung
+
 ## Support
-For help, please open an issue on GitHub or contact the project authors by email.
+For help, please open an issue or contact the project authors by email.
 
 ## Authors and acknowledgment
 - Chaoyu Zeng
@@ -57,4 +84,4 @@ For help, please open an issue on GitHub or contact the project authors by email
 MIT License
 
 ## Project status
-The project is under active development. Contributions and feedback are welcome!
+The project is under active development. The first task (direct kinematics) has been completed.
