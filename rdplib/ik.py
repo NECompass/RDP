@@ -74,8 +74,17 @@ class IKSolverVelocity:
 
 
         ###Workspace Start###
-        #...
-        #return H
+        q = rob.q  # current joint angles, assumed shape (n,)
+        q_min = np.array([-2.8973, -1.7628, -2.8973, -3.0718, -2.8973, -0.0175, -2.8973])
+        q_max = np.array([ 2.8973,  1.7628,  2.8973, -0.0698,  2.8973,  3.7525,  2.8973])
+
+        H = 0.0
+        for i in range(len(q)):
+            delta = q_max[i] - q_min[i]
+            term = ((q[i] - q_min[i])**2 * (q[i] - q_max[i])**2) / (delta**4)
+            H += term
+        
+        return H
         ###Workspace End###
 
     def grad_H_LIMIT(self, rob: Robot) -> np.array:
@@ -93,9 +102,20 @@ class IKSolverVelocity:
         """
 
 
-        ###Workspace Start###
-        #...
-        #return grad_H
+        ###Workspace Start##
+        q = rob.q
+        q_min = np.array([-2.8973, -1.7628, -2.8973, -3.0718, -2.8973, -0.0175, -2.8973])
+        q_max = np.array([ 2.8973,  1.7628,  2.8973, -0.0698,  2.8973,  3.7525,  2.8973])
+
+        grad_H = np.zeros_like(q)
+
+        for i in range(len(q)):
+            delta = q_max[i] - q_min[i]
+            q_i = q[i]
+            grad_H[i] = (2 * (q_i - q_min[i]) * (q_i - q_max[i]) *         
+                        ((q_i - q_min[i]) + (q_i - q_max[i]))) / (delta**4)
+
+        return grad_H
         ###Workspace End###
 
     def H_COMFORT(self, rob: Robot) -> float:
