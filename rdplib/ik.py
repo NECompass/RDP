@@ -103,6 +103,8 @@ class IKSolverVelocity:
 
 
         ###Workspace Start###
+        # grad_H = 2*(q - q_min + q - q_max) / (q_max - q_min)^2
+
         q = rob.q
         grad_H = np.zeros_like(q)
         for i in range(len(q)):
@@ -195,7 +197,7 @@ class IKSolverVelocity:
         q = rob.q + dot_q*self.dt
         ###Workspace End###
 
-        return [q, dot_q, 0]
+        return [q, dot_q, 0.0]  # return joint configuration, joint velocity, and H (not used in RMC)
 
     def calculate_ik_asc(self, rob: Robot, v_TCP_d__0: np.array((3)), r_TCP_d__0: np.array((3)), \
                          omega_TCP_d__0:np.array((3)) = np.zeros((3)), A_N0_d:np.array((3,3)) = np.eye(3)):
