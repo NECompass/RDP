@@ -164,7 +164,6 @@ class IKSolverVelocity:
 
         ###Workspace Start###
         # jacobi matrix for the workspace
-        rob.calculate_jacobis()
         J = np.vstack((rob.J_TTCP__0, rob.J_RTCP__0))      #[JT JR].T
         # calculate pseudoinverse
         J_pseudo = self.W_inv @ J.T @ np.linalg.inv(J @ self.W_inv @ J.T)
@@ -176,7 +175,7 @@ class IKSolverVelocity:
         # joint velocity
         dot_q = J_pseudo @ workspace_velocity_eff
         # numerical integration to joint position
-        q = q + dot_q*self.dt
+        q = rob.q + dot_q*self.dt
         ###Workspace End###
 
         return [q, dot_q]
