@@ -35,8 +35,9 @@ q_home: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 ###Workspace Start###
 # maximum and minimum joint angles
-# q_max: []
-# q_min: []
+q_max = [166.0 deg, 101.0 deg, 166.0 deg, -4.0 deg, 166.0 deg, 215.0 deg, 166.0 deg]
+q_min = [-166.0 deg, -101.0 deg, -166.0 deg, -176.1 deg, -166.0 deg, -1.0 deg, -166.0 deg]
+
 ###Workspace End###
 
 

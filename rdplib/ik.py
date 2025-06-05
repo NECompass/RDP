@@ -74,9 +74,7 @@ class IKSolverVelocity:
 
 
         ###Workspace Start###
-        q = rob.q  # current joint angles, assumed shape (n,)
-        q_min = np.array([-2.8973, -1.7628, -2.8973, -3.0718, -2.8973, -0.0175, -2.8973])
-        q_max = np.array([ 2.8973,  1.7628,  2.8973, -0.0698,  2.8973,  3.7525,  2.8973])
+        q = rob.q
 
         H = 0.0
         for i in range(len(q)):
@@ -103,9 +101,6 @@ class IKSolverVelocity:
 
 
         ###Workspace Start##
-        q = rob.q
-        q_min = np.array([-2.8973, -1.7628, -2.8973, -3.0718, -2.8973, -0.0175, -2.8973])
-        q_max = np.array([ 2.8973,  1.7628,  2.8973, -0.0698,  2.8973,  3.7525,  2.8973])
 
         grad_H = np.zeros_like(q)
 
