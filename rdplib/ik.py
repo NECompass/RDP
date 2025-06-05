@@ -74,8 +74,17 @@ class IKSolverVelocity:
 
 
         ###Workspace Start###
-        #...
-        #return H
+        ## H = sum( (q - q_min)^2 + (q - q_max)^2 ) / (q_max - q_min)^2
+        # Ein weiterer häufig Anwengungsfall sind Straffunktionen in Nähe von Gelenkgrenzen der Arbeitsbereiche der Gelenk. 
+        # Durch Einführung einer Funktion H, die Nahe am Rand des Arbeitsbereichs stark wächst, können verletzungen der Grenzen oft vermieden werden.
+
+        q = rob.q  # current joint positions
+        H = 0.0
+        for i in range(len(q)):
+            range_sq = (self.q_max[i] - self.q_min[i])**2
+            H += ((q[i] - self.q_min[i])**2 + (q[i] - self.q_max[i])**2) / range_sq
+        return H
+    
         ###Workspace End###
 
     def grad_H_LIMIT(self, rob: Robot) -> np.array:
@@ -94,8 +103,12 @@ class IKSolverVelocity:
 
 
         ###Workspace Start###
-        #...
-        #return grad_H
+        q = rob.q
+        grad_H = np.zeros_like(q)
+        for i in range(len(q)):
+            range_sq = (self.q_max[i] - self.q_min[i])**2
+            grad_H[i] = 2*(q[i] - self.q_min[i] + q[i] - self.q_max[i]) / range_sq
+        return grad_H
         ###Workspace End###
 
     def H_COMFORT(self, rob: Robot) -> float:
@@ -114,8 +127,10 @@ class IKSolverVelocity:
 
 
         ###Workspace Start###
-        #...
-        #return H
+        # H = 0.5 (q - q_comfort)^2
+        q = rob.q
+        H = np.sum(0.5 * (q - self.q_comfort)**2)
+        return H
         ###Workspace End###
 
     def grad_H_COMFORT(self, rob: Robot) -> np.array:
@@ -135,8 +150,10 @@ class IKSolverVelocity:
 
 
         ###Workspace Start###
-        #...
-        #return grad_H
+        # grad_H = (q - q_comfort)
+        q = rob.q
+        grad_H = q - self.q_comfort
+        return grad_H
         ###Workspace End###
 
     def calculate_ik_rmc(self, rob: Robot, v_TCP_d__0: np.array((3)), r_TCP_d__0: np.array((3)), \
