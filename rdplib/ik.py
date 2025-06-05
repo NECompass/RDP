@@ -195,7 +195,7 @@ class IKSolverVelocity:
         q = rob.q + dot_q*self.dt
         ###Workspace End###
 
-        return [q, dot_q]
+        return [q, dot_q, 0]
 
     def calculate_ik_asc(self, rob: Robot, v_TCP_d__0: np.array((3)), r_TCP_d__0: np.array((3)), \
                          omega_TCP_d__0:np.array((3)) = np.zeros((3)), A_N0_d:np.array((3,3)) = np.eye(3)):
@@ -218,25 +218,45 @@ class IKSolverVelocity:
         A_N0_d: np.array((3,3))
             desired orientation of the tool represented as a basis transform matrix from 0 to the cosy of the last body
         """
+        ### Workspace Start ###
+        # 1. Auswahl der H-Funktion
+        if self.opt == IKOptions.LIMIT:
+            grad_H = self.grad_H_LIMIT(rob)
+            H = self.H_LIMIT(rob)
+        elif self.opt == IKOptions.COMFORT:
+            grad_H = self.grad_H_COMFORT(rob)
+            H = self.H_COMFORT(rob)
+        else:
+            grad_H = self.grad_H_LIMIT(rob) + self.grad_H_COMFORT(rob)
+            H = self.H_LIMIT(rob) + self.H_COMFORT(rob)
 
+        # 2. Arbeitsraum-Jakobi-Matrix
+        J = np.vstack((rob.J_TTCP__0, rob.J_RTCP__0))  # 6×n
 
-        ###Workspace Start###
-        ##Auswaehlen der H-Funktion
-        #if self.opt == IKOptions.LIMIT:
-        #    grad_H = ...
-        #elif self.opt == IKOptions.COMFORT:
-        #    grad_H = ...
-        #else:
-        #    grad_H = ...
-        ##Zusammensetzen der Jakobimatrix für den gültigen Arbeitsraum
-        #J = ...
-        ##Berechnung der neuen Geschwindigkeit dot_q durch Automatic Supervisory Control
-        #...
-        #...
-        ##Berechnung der Position durch numerische Integration
-        #q = ...
-        #return [q, dot_q]
-        ###Workspace End###
+        # 3. Effektive gewünschte Geschwindigkeit (wie in RMC)
+        v_eff = v_TCP_d__0 + self.k_position * (r_TCP_d__0 - rob.r_TCP__0) / self.dt
+        R_err = rob.links[-1].A_i0 @ A_N0_d.T
+        w_eff = omega_TCP_d__0 + self.k_orientation * (R.from_matrix(R_err).as_rotvec()) / self.dt
+        twist_d = np.hstack((v_eff, w_eff))  # 6×1
+
+        # 4. ASC-Gleichung: Berechnung der gewichteten Pseudoinversen
+        J_T = J.T
+        J_W_inv = self.W_inv @ J_T  # n×6
+        B = J @ J_W_inv             # 6×6
+        B_inv = np.linalg.inv(B)
+        J_sharp = J_W_inv @ B_inv   # n×6
+
+        # 5. Nullraumprojektor & ASC
+        n = rob.q.shape[0]
+        N_W = np.eye(n) - J_sharp @ J
+        dot_q = J_sharp @ twist_d - self.alpha * N_W @ self.W_inv @ grad_H.T
+
+        # 6. Integration zur neuen Konfiguration
+        q = rob.q + dot_q * self.dt
+
+        return [q, dot_q, H]
+    ### Workspace End ###
+
 
 class IKSolverPositionDLS:
     """Solver for Position Inverse kinematics with the Method Damped Least Squares
