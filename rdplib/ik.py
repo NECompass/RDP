@@ -74,15 +74,8 @@ class IKSolverVelocity:
 
 
         ###Workspace Start###
-        q = rob.q
-
-        H = 0.0
-        for i in range(len(q)):
-            delta = q_max[i] - q_min[i]
-            term = ((q[i] - q_min[i])**2 * (q[i] - q_max[i])**2) / (delta**4)
-            H += term
-        
-        return H
+        #...
+        #return H
         ###Workspace End###
 
     def grad_H_LIMIT(self, rob: Robot) -> np.array:
@@ -100,17 +93,9 @@ class IKSolverVelocity:
         """
 
 
-        ###Workspace Start##
-
-        grad_H = np.zeros_like(q)
-
-        for i in range(len(q)):
-            delta = q_max[i] - q_min[i]
-            q_i = q[i]
-            grad_H[i] = (2 * (q_i - q_min[i]) * (q_i - q_max[i]) *         
-                        ((q_i - q_min[i]) + (q_i - q_max[i]))) / (delta**4)
-
-        return grad_H
+        ###Workspace Start###
+        #...
+        #return grad_H
         ###Workspace End###
 
     def H_COMFORT(self, rob: Robot) -> float:
