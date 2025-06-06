@@ -296,16 +296,22 @@ class IKSolverPositionDLS:
 
             ###Workspace Start###
             # direct kinematics
-            # ...
+            rob.calculate_positions
+            rob.calculate_velocities
+            rob.calculate_accelerations
             # jacobi matrix for the workspace
-            # ...
+            rob.calculate_jacobis
             # pseudoinverse
-            # ...
+            J = np.vstack((rob.J_TTCP__0, rob.J_RTCP__0))
+            J_pseudo = J.T @ np.linalg.inv(J @ J.T + self.damping_factor**2 * np.eye(6)) ##J_pseudo.shape: (7, 6)
             # calculate error
-            # ...
+            pos_error = r_TCP_d__0 - rob.r_TCP__0   #shape: (3,)
+            R_err = rob.links[-1].A_i0 @ A_N0_d.T    
+            rot_error = R.from_matrix(R_err).as_rotvec()    #shape: (3,)   
+            delta_w = np.hstack((self.position_factor * pos_error, self.rotation_factor * rot_error)) #shape: (6, 1)
             # update joint configuration
-            # ...
-            # q += ...
+            delta_q = J_pseudo @ delta_w
+            q += delta_q
             ###Workspace End###
 
             counter += 1
