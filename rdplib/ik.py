@@ -83,6 +83,7 @@ class IKSolverVelocity:
         for i in range(len(q)):
             range_sq = (self.q_max[i] - self.q_min[i])**2
             H += ((q[i] - self.q_min[i])**2 + (q[i] - self.q_max[i])**2) / range_sq
+
         return H
     
         ###Workspace End###
@@ -187,9 +188,10 @@ class IKSolverVelocity:
         # calculate pseudoinverse
         J_pseudo = self.W_inv @ J.T @ np.linalg.inv(J @ self.W_inv @ J.T)
         # calculate effectively desired workspace velocity
-        v_eff = v_TCP_d__0 + self.k_position * (r_TCP_d__0 - rob.r_TCP__0)/self.dt
+        v_eff = v_TCP_d__0 + self.k_position * (r_TCP_d__0 - rob.r_TCP__0)
         R_err = rob.links[-1].A_i0 @ A_N0_d.T              #R_err=A_iNd=A_TCPNd
-        w_eff = omega_TCP_d__0 + self.k_orientation * (R.from_matrix(R_err).as_rotvec())/self.dt
+        w_eff = omega_TCP_d__0 + self.k_orientation * ( rob.links[-1].A_i0.T @ (R.from_matrix(R_err).as_rotvec()))
+        ##w_eff = omega_TCP_d__0 + self.k_orientation * (R.from_matrix(R_err).as_rotvec())
         workspace_velocity_eff = np.hstack((v_eff, w_eff)) #[v_eff w_eff]
         # joint velocity
         dot_q = J_pseudo @ workspace_velocity_eff
@@ -236,9 +238,10 @@ class IKSolverVelocity:
         J = np.vstack((rob.J_TTCP__0, rob.J_RTCP__0))  # 6×n
 
         # 3. Effektive gewünschte Geschwindigkeit (wie in RMC)
-        v_eff = v_TCP_d__0 + self.k_position * (r_TCP_d__0 - rob.r_TCP__0) / self.dt
+        v_eff = v_TCP_d__0 + self.k_position * (r_TCP_d__0 - rob.r_TCP__0)
         R_err = rob.links[-1].A_i0 @ A_N0_d.T
-        w_eff = omega_TCP_d__0 + self.k_orientation * (R.from_matrix(R_err).as_rotvec()) / self.dt
+        ##w_eff = omega_TCP_d__0 + self.k_orientation * (R.from_matrix(R_err).as_rotvec())
+        w_eff = omega_TCP_d__0 + self.k_orientation * ( rob.links[-1].A_i0.T @ (R.from_matrix(R_err).as_rotvec()))
         twist_d = np.hstack((v_eff, w_eff))  # 6×1
 
         # 4. ASC-Gleichung: Berechnung der gewichteten Pseudoinversen
