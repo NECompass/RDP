@@ -74,8 +74,18 @@ class IKSolverVelocity:
 
 
         ###Workspace Start###
-        #...
-        #return H
+        ## H = sum( (q - q_min)^2 + (q - q_max)^2 ) / (q_max - q_min)^2
+        # Ein weiterer häufig Anwengungsfall sind Straffunktionen in Nähe von Gelenkgrenzen der Arbeitsbereiche der Gelenk. 
+        # Durch Einführung einer Funktion H, die Nahe am Rand des Arbeitsbereichs stark wächst, können verletzungen der Grenzen oft vermieden werden.
+
+        q = rob.q  # current joint positions
+        H = 0.0
+        for i in range(len(q)):
+            range_sq = (self.q_max[i] - self.q_min[i])**2
+            H += ((q[i] - self.q_min[i])**2 + (q[i] - self.q_max[i])**2) / range_sq
+
+        return H
+    
         ###Workspace End###
 
     def grad_H_LIMIT(self, rob: Robot) -> np.array:
@@ -94,8 +104,14 @@ class IKSolverVelocity:
 
 
         ###Workspace Start###
-        #...
-        #return grad_H
+        # grad_H = 2*(q - q_min + q - q_max) / (q_max - q_min)^2
+
+        q = rob.q
+        grad_H = np.zeros_like(q)
+        for i in range(len(q)):
+            range_sq = (self.q_max[i] - self.q_min[i])**2
+            grad_H[i] = 2*(q[i] - self.q_min[i] + q[i] - self.q_max[i]) / range_sq
+        return grad_H
         ###Workspace End###
 
     def H_COMFORT(self, rob: Robot) -> float:
@@ -114,8 +130,10 @@ class IKSolverVelocity:
 
 
         ###Workspace Start###
-        #...
-        #return H
+        # H = 0.5 (q - q_comfort)^2
+        q = rob.q
+        H = np.sum(0.5 * (q - self.q_comfort)**2)
+        return H
         ###Workspace End###
 
     def grad_H_COMFORT(self, rob: Robot) -> np.array:
@@ -135,8 +153,10 @@ class IKSolverVelocity:
 
 
         ###Workspace Start###
-        #...
-        #return grad_H
+        # grad_H = (q - q_comfort)
+        q = rob.q
+        grad_H = q - self.q_comfort
+        return grad_H
         ###Workspace End###
 
     def calculate_ik_rmc(self, rob: Robot, v_TCP_d__0: np.array((3)), r_TCP_d__0: np.array((3)), \
@@ -168,9 +188,10 @@ class IKSolverVelocity:
         # calculate pseudoinverse
         J_pseudo = self.W_inv @ J.T @ np.linalg.inv(J @ self.W_inv @ J.T)
         # calculate effectively desired workspace velocity
-        v_eff = v_TCP_d__0 + self.k_position * (r_TCP_d__0 - rob.r_TCP__0)/self.dt
+        v_eff = v_TCP_d__0 + self.k_position * (r_TCP_d__0 - rob.r_TCP__0)
         R_err = rob.links[-1].A_i0 @ A_N0_d.T              #R_err=A_iNd=A_TCPNd
-        w_eff = omega_TCP_d__0 + self.k_orientation * (R.from_matrix(R_err).as_rotvec())/self.dt
+        w_eff = omega_TCP_d__0 + self.k_orientation * ( rob.links[-1].A_i0.T @ (R.from_matrix(R_err).as_rotvec()))
+        ##w_eff = omega_TCP_d__0 + self.k_orientation * (R.from_matrix(R_err).as_rotvec())
         workspace_velocity_eff = np.hstack((v_eff, w_eff)) #[v_eff w_eff]
         # joint velocity
         dot_q = J_pseudo @ workspace_velocity_eff
@@ -178,7 +199,7 @@ class IKSolverVelocity:
         q = rob.q + dot_q*self.dt
         ###Workspace End###
 
-        return [q, dot_q]
+        return [q, dot_q, 0.0]  # return joint configuration, joint velocity, and H (not used in RMC)
 
     def calculate_ik_asc(self, rob: Robot, v_TCP_d__0: np.array((3)), r_TCP_d__0: np.array((3)), \
                          omega_TCP_d__0:np.array((3)) = np.zeros((3)), A_N0_d:np.array((3,3)) = np.eye(3)):
@@ -201,25 +222,46 @@ class IKSolverVelocity:
         A_N0_d: np.array((3,3))
             desired orientation of the tool represented as a basis transform matrix from 0 to the cosy of the last body
         """
+        ### Workspace Start ###
+        # 1. Auswahl der H-Funktion
+        if self.opt == IKOptions.LIMIT:
+            grad_H = self.grad_H_LIMIT(rob)
+            H = self.H_LIMIT(rob)
+        elif self.opt == IKOptions.COMFORT:
+            grad_H = self.grad_H_COMFORT(rob)
+            H = self.H_COMFORT(rob)
+        else:
+            grad_H = self.grad_H_LIMIT(rob) + self.grad_H_COMFORT(rob)
+            H = self.H_LIMIT(rob) + self.H_COMFORT(rob)
 
+        # 2. Arbeitsraum-Jakobi-Matrix
+        J = np.vstack((rob.J_TTCP__0, rob.J_RTCP__0))  # 6×n
 
-        ###Workspace Start###
-        ##Auswaehlen der H-Funktion
-        #if self.opt == IKOptions.LIMIT:
-        #    grad_H = ...
-        #elif self.opt == IKOptions.COMFORT:
-        #    grad_H = ...
-        #else:
-        #    grad_H = ...
-        ##Zusammensetzen der Jakobimatrix für den gültigen Arbeitsraum
-        #J = ...
-        ##Berechnung der neuen Geschwindigkeit dot_q durch Automatic Supervisory Control
-        #...
-        #...
-        ##Berechnung der Position durch numerische Integration
-        #q = ...
-        #return [q, dot_q]
-        ###Workspace End###
+        # 3. Effektive gewünschte Geschwindigkeit (wie in RMC)
+        v_eff = v_TCP_d__0 + self.k_position * (r_TCP_d__0 - rob.r_TCP__0)
+        R_err = rob.links[-1].A_i0 @ A_N0_d.T
+        ##w_eff = omega_TCP_d__0 + self.k_orientation * (R.from_matrix(R_err).as_rotvec())
+        w_eff = omega_TCP_d__0 + self.k_orientation * ( rob.links[-1].A_i0.T @ (R.from_matrix(R_err).as_rotvec()))
+        twist_d = np.hstack((v_eff, w_eff))  # 6×1
+
+        # 4. ASC-Gleichung: Berechnung der gewichteten Pseudoinversen
+        J_T = J.T
+        J_W_inv = self.W_inv @ J_T  # n×6
+        B = J @ J_W_inv             # 6×6
+        B_inv = np.linalg.inv(B)
+        J_sharp = J_W_inv @ B_inv   # n×6
+
+        # 5. Nullraumprojektor & ASC
+        n = rob.q.shape[0]
+        N_W = np.eye(n) - J_sharp @ J
+        dot_q = J_sharp @ twist_d - self.alpha * N_W @ self.W_inv @ grad_H.T
+
+        # 6. Integration zur neuen Konfiguration
+        q = rob.q + dot_q * self.dt
+
+        return [q, dot_q, H]
+    ### Workspace End ###
+
 
 class IKSolverPositionDLS:
     """Solver for Position Inverse kinematics with the Method Damped Least Squares
