@@ -81,9 +81,8 @@ for i in range(numsteps):
         [q, dot_q, H] = solver.calculate_ik_asc(robot, traj_v_TCP_d[:,i], traj_r_TCP_d[:,i], traj_omega_TCP_d[:,i], np.reshape(traj_A_N0_d[:,i],(3,3)))
         solH = solH + H
     else :
-        #[q, dot_q, H] = solver.calculate_ik_rmc(robot, traj_v_TCP_d[:,i], traj_r_TCP_d[:,i], traj_omega_TCP_d[:,i], np.reshape(traj_A_N0_d[:,i],(3,3)))
-        #solH = solH + H
-        [q, dot_q] = solver.calculate_ik_rmc(robot, traj_v_TCP_d[:,i], traj_r_TCP_d[:,i], traj_omega_TCP_d[:,i], np.reshape(traj_A_N0_d[:,i],(3,3)))
+        [q, dot_q, H] = solver.calculate_ik_rmc(robot, traj_v_TCP_d[:,i], traj_r_TCP_d[:,i], traj_omega_TCP_d[:,i], np.reshape(traj_A_N0_d[:,i],(3,3)))
+        solH = solH + H
 
     robot.calculate_positions(q)
     robot.calculate_velocities(dot_q)
