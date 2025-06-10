@@ -347,10 +347,10 @@ class IKSolverPositionDLS:
             # calculate error
             pos_error = r_TCP_d__0 - rob.r_TCP__0   #shape: (3,)
             R_err = rob.links[-1].A_i0 @ A_N0_d.T    
-            rot_error = R.from_matrix(R_err).as_rotvec() @ rob.links[-1].A_i0.T #shape: (3,)   
-            delta_w = np.hstack((self.position_factor * pos_error, self.rotation_factor * rot_error)).reshape(6, 1) #shape: (6, 1)
+            rot_error =  rob.links[-1].A_i0.T @ R.from_matrix(R_err).as_rotvec()  #shape: (3,)   
+            delta_w = np.hstack((self.position_factor * pos_error, self.rotation_factor * rot_error)) #shape: (6, )
             # update joint configuration
-            delta_q = (J_pseudo @ delta_w).flatten() 
+            delta_q = J_pseudo @ delta_w
             q += delta_q
             ###Workspace End###
 
