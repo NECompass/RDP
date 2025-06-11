@@ -81,8 +81,8 @@ class IKSolverVelocity:
         q = rob.q  # current joint positions
         H = 0.0
         for i in range(len(q)):
-            range_sq = (self.q_max[i] - self.q_min[i])**2
-            H += ((q[i] - self.q_min[i])**2 + (q[i] - self.q_max[i])**2) / range_sq
+            range_sq = (rob.q_max[i] - rob.q_min[i])**2
+            H += ((q[i] - rob.q_min[i])**2 + (q[i] - rob.q_max[i])**2) / range_sq
 
         return H
     
@@ -109,8 +109,8 @@ class IKSolverVelocity:
         q = rob.q
         grad_H = np.zeros_like(q)
         for i in range(len(q)):
-            range_sq = (self.q_max[i] - self.q_min[i])**2
-            grad_H[i] = 2*(q[i] - self.q_min[i] + q[i] - self.q_max[i]) / range_sq
+            range_sq = (rob.q_max[i] - rob.q_min[i])**2
+            grad_H[i] = 2*(q[i] - rob.q_min[i] + q[i] - rob.q_max[i]) / range_sq
         return grad_H
         ###Workspace End###
 
@@ -132,7 +132,7 @@ class IKSolverVelocity:
         ###Workspace Start###
         # H = 0.5 (q - q_comfort)^2
         q = rob.q
-        H = np.sum(0.5 * (q - self.q_comfort)**2)
+        H = np.sum(0.5 * (q - rob.q_comfort)**2)
         return H
         ###Workspace End###
 
@@ -155,7 +155,7 @@ class IKSolverVelocity:
         ###Workspace Start###
         # grad_H = (q - q_comfort)
         q = rob.q
-        grad_H = q - self.q_comfort
+        grad_H = q - rob.q_comfort
         return grad_H
         ###Workspace End###
 

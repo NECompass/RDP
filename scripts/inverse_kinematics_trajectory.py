@@ -15,8 +15,8 @@ assert sys.version_info >= (3, 10)
 
 # choose robot and ik method
 robot_name = 'FrankaEmika' # 'ABB_GoFa' or 'FrankaEmika'
-ik_method = 'rmc' # 'rmc' or 'asc'
-ik_nullspace = ik.IKOptions.LIMIT # COMFORT LIMIT BOTH only matters for asc
+ik_method = 'asc' # 'rmc' or 'asc'
+ik_nullspace = ik.IKOptions.BOTH # COMFORT LIMIT BOTH only matters for asc
 
 # create robot
 robot = rb.robot_factory(os.path.join('robot_config_files',robot_name + '.yaml'))
