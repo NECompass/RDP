@@ -559,7 +559,9 @@ class Robot:
             else:
                 link.calculate_velocities(self.links[link.dof - 2], self.dot_q[link.dof - 1])
         # calculation of the velocity of the TCP
-        self.v_TCP__0 = self.J_TTCP__0 @ self.dot_q
+        A_0_TCP = self.links[-1].A_i0.T
+        self.v_TCP__0 = A_0_TCP @ (self.links[-1].v_i__i + np.cross( self.links[-1].omega_i__i, self.r_NTCP__N))
+        #self.v_TCP__0 = self.J_TTCP__0 @ self.dot_q
         ###Workspace End###
 
         self.dot_q = np.copy(dot_q)
