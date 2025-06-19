@@ -729,10 +729,10 @@ class Robot:
 
         ###Workspace Start###
         # calculation of the joint accelerations
-        # self.ddot_q = ...
+        self.ddot_q = self.calculate_eom()
         # time integration for velocities and positions (explicite euler)
-        # q = ...
-        # dot_q = ...
+        dot_q = self.dot_q + dt * self.ddot_q
+        q = self.q + dt * self.dot_q
         ###Workspace End###
 
         # direct kinematics with new positions and velocities
@@ -742,12 +742,40 @@ class Robot:
 
 
     ###Workspace Start###
-    # def ode_func(self, t: float, y: np.array) -> np.array:
-    #     """statespace formulation of the equations of motion for an ode solver
-    #     (e.g. scipy.integrate.RK45 -> fun)
-    #     ... """
-    #     ...
-    ###Workspace End###
+    def ode_func(self, t: float, y: np.array) -> np.array:
+        """statespace formulation of the equations of motion for an ode solver
+        (e.g. scipy.integrate.RK45 -> fun)
+
+        Parameters
+        --------
+        t: float
+            time in seconds, not used here, but required by the ode solver
+        y: np.array
+            state vector [q, dot_q]
+
+        Returns
+        -------
+        np.array
+            state vector differential [dot_q, ddot_q]
+        ... """
+
+        n = len(y) // 2
+        q = y[:n]
+        dot_q = y[n:]
+
+        q_orig = self.q.copy()
+        dotq_orig = self.dot_q.copy() 
+
+        self.q = q
+        self.dot_q = dot_q
+
+        ddot_q = self.calculate_eom()
+        
+        self.q = q_orig
+        self.dot_q = dotq_orig
+
+        return np.concatenate([dot_q, ddot_q])
+        ###Workspace End###
 
     def calculate_tmstp_rk45(self, dt: float) -> None:
         """calculation of the joint accelerations, velocities and positions
@@ -768,11 +796,19 @@ class Robot:
 
         ###Workspace Start###
         # get q, dot_q, ddot_q from time integration with RK45
-        # ...
+        y0 = np.concatenate([self.q, self.dot_q])
+        t_span = (0, dt)
+        sol = solve_ivp(self.ode_func, t_span, y0, method='RK45', t_eval=[dt])
+        result = sol.y[:, -1]
+
+        n = self.size
+        q = result[:n]
+        dot_q = result[n:]
         # direct kinematics with new positions and velocities
         # ...
-        # self.calculate_positions(???)
-        # self.calculate_velocities(???)
+        self.ddot_q = self.calculate_eom()
+        self.calculate_positions(q)
+        self.calculate_velocities(dot_q)
         ###Workspace End###
 
         self.calculate_jacobis()
