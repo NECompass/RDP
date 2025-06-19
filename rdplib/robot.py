@@ -399,11 +399,14 @@ class Link:
 
         ###Workspace Start###
         # newton
-        # F = ...
+        F = self.m * (self.a_CoM__i - self.A_i0 @ g__0)
+
         # euler
-        # T = ...
+        T = self.Theta_i_i__i @ self.alpha_i__i + np.cross(self.omega_i__i, self.Theta_i_i__i @ self.omega_i__i)
+
         # projection into direction compatible with the constraints and add to tau_id
-        # self.tau_id = ...
+        self.tau_id = self.J_Ti__i.T @ F + self.J_R__i.T @ T
+
         ###Workspace End###
 
 class Robot:
@@ -679,6 +682,16 @@ class Robot:
 
         ###Workspace Start###
         # add the contribution of each link to the total joint torques
+        
+        # clear previous tau_id
+        self.tau_id[:] = 0.0
+
+        for link in self.links:
+            # calculate the contribution of this link
+            link.calculate_id(self.g__0)
+
+            # add the contribution to the total joint torques
+            self.tau_id += link.tau_id
         ###Workspace End###
 
     def calculate_eom(self) -> np.array:
@@ -700,14 +713,28 @@ class Robot:
 
 
         ###Workspace Start###
-        # calculatio h-vector
-        # a...
-        # h = ...
+        # M @ q_ddot + h = tau_antrieb
+        # M(q) @ q_ddot ​= tau_antrieb ​− h
+
+        # calculation h-vector
+        self.calculate_accelerations(np.zeros_like(self.q))
+        self.calculate_id()
+        h = self.tau_id.copy()
+
         # calculate mass matrix
-        # ...
+        self.M[:] = 0.0
+        for link in self.links:
+            link.calculate_mass_matrix()
+        self.calculate_mass_matrix()
+
         # solve system of equations
-        # ddot_q = ...
-        # return ddot_q
+        # right hand side: rhs = tau_antrieb - h
+        rhs = self.tau_antrieb - h
+
+        # np.linalg.solve solves the equation M * ddot_q = rhs
+        ddot_q = np.linalg.solve(self.M, rhs)
+
+        return ddot_q
         ###Workspace End###
 
     def calculate_tmstp_euler(self, dt: float) -> None:
