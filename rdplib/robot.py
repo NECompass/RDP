@@ -370,7 +370,10 @@ class Link:
 
 
         ###Workspace Start###
-        #self.dM = ...
+        self.dM = self.m * self.J_Ti__i.T @ self.J_Ti__i + \
+                  self.m * self.J_Ti__i.T @ mh.tilde(self.r_iCoM__i).T @ self.J_R__i + \
+                  self.m * self.J_R__i.T @ mh.tilde(self.r_iCoM__i) @ self.J_Ti__i + \
+                  self.J_R__i.T @ self.Theta_i_i__i @ self.J_R__i
         ###Workspace End###
 
     def calculate_id(self, g__0: np.array((3))) -> None:
@@ -654,6 +657,8 @@ class Robot:
 
         ###workspace Start###
         # build total mass matrix M from the contribution of each link
+        for link in self.links:
+            self.M += link.dM
         ###Workspace End###
 
     def calculate_id(self) -> None:
