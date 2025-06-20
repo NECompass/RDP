@@ -661,6 +661,7 @@ class Robot:
         ###workspace Start###
         # build total mass matrix M from the contribution of each link
         for link in self.links:
+            link.calculate_mass_matrix()
             self.M += link.dM
         ###Workspace End###
 
@@ -723,8 +724,6 @@ class Robot:
 
         # calculate mass matrix
         self.M[:] = 0.0
-        for link in self.links:
-            link.calculate_mass_matrix()
         self.calculate_mass_matrix()
 
         # solve system of equations
