@@ -21,10 +21,9 @@ SCENARIO = Enum('SCENARIO', ['integration' , 'real'])
 
 substeps = 1 # steps per inported time step
 scenario = SCENARIO.integration
-#scenario = SCENARIO.real
 
 if scenario == SCENARIO.integration:
-    time_integration = TIME_INTEGRATION.euler
+    time_integration = TIME_INTEGRATION.rk45
     pd_controller = False
     # p and d gain
     K_p = 10 * np.eye(6)

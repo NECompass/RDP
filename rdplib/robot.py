@@ -406,7 +406,6 @@ class Link:
         Q_t = self.J_Ti__i.T @ F
 
          # mass-related acceleration torque
-        #mra = self.m * np.cross(self.r_iCoM__i, self.a_CoM__i)
         mra = self.m * mh.tilde(self.r_iCoM__i) @ self.a_i__i
 
         # euler
