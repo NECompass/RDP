@@ -374,6 +374,7 @@ class Link:
                   self.m * self.J_Ti__i.T @ mh.tilde(self.r_iCoM__i).T @ self.J_R__i + \
                   self.m * self.J_R__i.T @ mh.tilde(self.r_iCoM__i) @ self.J_Ti__i + \
                   self.J_R__i.T @ self.Theta_i_i__i @ self.J_R__i
+
         ###Workspace End###
 
     def calculate_id(self, g__0: np.array((3))) -> None:
@@ -400,12 +401,25 @@ class Link:
         ###Workspace Start###
         # newton
         F = self.m * (self.a_CoM__i - self.A_i0 @ g__0)
+        
+        # Translational part
+        Q_t = self.J_Ti__i.T @ F
+
+         # mass-related acceleration torque
+        mra = self.m * mh.tilde(self.r_iCoM__i) @ self.a_i__i
 
         # euler
-        T = self.Theta_i_i__i @ self.alpha_i__i + np.cross(self.omega_i__i, self.Theta_i_i__i @ self.omega_i__i)
+        Li_dot = self.Theta_i_i__i @ self.alpha_i__i + np.cross(self.omega_i__i, self.Theta_i_i__i @ self.omega_i__i)
+
+        # M_gravity
+        g_i = self.A_i0 @ g__0
+        M_gravity_i = np.cross(self.r_iCoM__i, self.m * g_i)
+
+        # rotational part
+        Q_r = self.J_R__i.T @ (Li_dot + mra - M_gravity_i)
 
         # projection into direction compatible with the constraints and add to tau_id
-        self.tau_id = self.J_Ti__i.T @ F + self.J_R__i.T @ T
+        self.tau_id = Q_t + Q_r
 
         ###Workspace End###
 
