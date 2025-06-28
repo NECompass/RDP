@@ -370,7 +370,11 @@ class Link:
 
 
         ###Workspace Start###
-        #self.dM = ...
+        self.dM = self.m * self.J_Ti__i.T @ self.J_Ti__i + \
+                  self.m * self.J_Ti__i.T @ mh.tilde(self.r_iCoM__i).T @ self.J_R__i + \
+                  self.m * self.J_R__i.T @ mh.tilde(self.r_iCoM__i) @ self.J_Ti__i + \
+                  self.J_R__i.T @ self.Theta_i_i__i @ self.J_R__i
+
         ###Workspace End###
 
     def calculate_id(self, g__0: np.array((3))) -> None:
@@ -396,11 +400,27 @@ class Link:
 
         ###Workspace Start###
         # newton
-        # F = ...
+        F = self.m * (self.a_CoM__i - self.A_i0 @ g__0)
+        
+        # Translational part
+        Q_t = self.J_Ti__i.T @ F
+
+         # mass-related acceleration torque
+        mra = self.m * mh.tilde(self.r_iCoM__i) @ self.a_i__i
+
         # euler
-        # T = ...
+        Li_dot = self.Theta_i_i__i @ self.alpha_i__i + np.cross(self.omega_i__i, self.Theta_i_i__i @ self.omega_i__i)
+
+        # M_gravity
+        g_i = self.A_i0 @ g__0
+        M_gravity_i = np.cross(self.r_iCoM__i, self.m * g_i)
+
+        # rotational part
+        Q_r = self.J_R__i.T @ (Li_dot + mra - M_gravity_i)
+
         # projection into direction compatible with the constraints and add to tau_id
-        # self.tau_id = ...
+        self.tau_id = Q_t + Q_r
+
         ###Workspace End###
 
 class Robot:
@@ -654,6 +674,9 @@ class Robot:
 
         ###workspace Start###
         # build total mass matrix M from the contribution of each link
+        for link in self.links:
+            link.calculate_mass_matrix()
+            self.M += link.dM
         ###Workspace End###
 
     def calculate_id(self) -> None:
@@ -674,6 +697,16 @@ class Robot:
 
         ###Workspace Start###
         # add the contribution of each link to the total joint torques
+        
+        # clear previous tau_id
+        self.tau_id[:] = 0.0
+
+        for link in self.links:
+            # calculate the contribution of this link
+            link.calculate_id(self.g__0)
+
+            # add the contribution to the total joint torques
+            self.tau_id += link.tau_id
         ###Workspace End###
 
     def calculate_eom(self) -> np.array:
@@ -695,14 +728,26 @@ class Robot:
 
 
         ###Workspace Start###
-        # calculatio h-vector
-        # a...
-        # h = ...
+        # M @ q_ddot + h = tau_antrieb
+        # M(q) @ q_ddot ​= tau_antrieb ​− h
+
+        # calculation h-vector
+        self.calculate_accelerations(np.zeros_like(self.q))
+        self.calculate_id()
+        h = self.tau_id.copy()
+
         # calculate mass matrix
-        # ...
+        self.M[:] = 0.0
+        self.calculate_mass_matrix()
+
         # solve system of equations
-        # ddot_q = ...
-        # return ddot_q
+        # right hand side: rhs = tau_antrieb - h
+        rhs = self.tau_antrieb - h
+
+        # np.linalg.solve solves the equation M * ddot_q = rhs
+        ddot_q = np.linalg.solve(self.M, rhs)
+
+        return ddot_q
         ###Workspace End###
 
     def calculate_tmstp_euler(self, dt: float) -> None:
@@ -724,10 +769,10 @@ class Robot:
 
         ###Workspace Start###
         # calculation of the joint accelerations
-        # self.ddot_q = ...
+        self.ddot_q = self.calculate_eom()
         # time integration for velocities and positions (explicite euler)
-        # q = ...
-        # dot_q = ...
+        dot_q = self.dot_q + dt * self.ddot_q
+        q = self.q + dt * self.dot_q
         ###Workspace End###
 
         # direct kinematics with new positions and velocities
@@ -737,12 +782,40 @@ class Robot:
 
 
     ###Workspace Start###
-    # def ode_func(self, t: float, y: np.array) -> np.array:
-    #     """statespace formulation of the equations of motion for an ode solver
-    #     (e.g. scipy.integrate.RK45 -> fun)
-    #     ... """
-    #     ...
-    ###Workspace End###
+    def ode_func(self, t: float, y: np.array) -> np.array:
+        """statespace formulation of the equations of motion for an ode solver
+        (e.g. scipy.integrate.RK45 -> fun)
+
+        Parameters
+        --------
+        t: float
+            time in seconds, not used here, but required by the ode solver
+        y: np.array
+            state vector [q, dot_q]
+
+        Returns
+        -------
+        np.array
+            state vector differential [dot_q, ddot_q]
+        ... """
+
+        n = len(y) // 2
+        q = y[:n]
+        dot_q = y[n:]
+
+        q_orig = self.q.copy()
+        dotq_orig = self.dot_q.copy() 
+
+        self.q = q
+        self.dot_q = dot_q
+
+        ddot_q = self.calculate_eom()
+        
+        self.q = q_orig
+        self.dot_q = dotq_orig
+
+        return np.concatenate([dot_q, ddot_q])
+        ###Workspace End###
 
     def calculate_tmstp_rk45(self, dt: float) -> None:
         """calculation of the joint accelerations, velocities and positions
@@ -763,11 +836,19 @@ class Robot:
 
         ###Workspace Start###
         # get q, dot_q, ddot_q from time integration with RK45
-        # ...
+        y0 = np.concatenate([self.q, self.dot_q])
+        t_span = (0, dt)
+        sol = solve_ivp(self.ode_func, t_span, y0, method='RK45', t_eval=[dt])
+        result = sol.y[:, -1]
+
+        n = self.size
+        q = result[:n]
+        dot_q = result[n:]
         # direct kinematics with new positions and velocities
         # ...
-        # self.calculate_positions(???)
-        # self.calculate_velocities(???)
+        self.ddot_q = self.calculate_eom()
+        self.calculate_positions(q)
+        self.calculate_velocities(dot_q)
         ###Workspace End###
 
         self.calculate_jacobis()

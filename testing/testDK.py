@@ -58,3 +58,4 @@ class TestDK(unittest.TestCase):
         self.assertEqual(J.shape, (6, robot.size))
         self.assertTrue(np.all(np.isfinite(J)))
         self.assertGreaterEqual(np.linalg.matrix_rank(J), 5)
+        np.testing.assert_allclose(robot.v_TCP__0, robot.J_TTCP__0 @ robot.dot_q, rtol=1e-2, atol=1e-4, err_msg='Jacobi test failed!')
